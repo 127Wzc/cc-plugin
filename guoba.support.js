@@ -1,5 +1,6 @@
 import Config from './components/Cfg.js'
 import lodash from 'lodash'
+import { createDailyJob, dailyItems } from './model/DailyImage.js'
 
 const MASKED_KEY_PLACEHOLDER = '******'
 
@@ -744,6 +745,60 @@ export function supportGuoba() {
                         step: 1,
                         placeholder: '1'
                     }
+                },
+                {
+                    label: '每日推送',
+                    component: 'SOFT_GROUP_BEGIN'
+                },
+                {
+                    field: 'Daily.items',
+                    label: '图片推送列表',
+                    bottomHelpMessage: '已启用的图片源每天上海时间 08:00 刷新。查询和推送共用磁盘缓存。主人可发送 #清理每日缓存，或在指令后加空格和项目名。',
+                    component: 'GSubForm',
+                    componentProps: {
+                        multiple: true,
+                        listModalProps: { title: '每日推送列表' },
+                        modalProps: { title: '编辑图片推送' },
+                        schemas: [
+                            { field: 'name', label: '名称', component: 'Input', required: true },
+                            { field: 'enabled', label: '启用此项', component: 'Switch' },
+                            {
+                                field: 'commands',
+                                label: '触发指令',
+                                component: 'GTags',
+                                componentProps: { allowAdd: true, allowDel: true, placeholder: '输入指令后按回车添加' },
+                                bottomHelpMessage: '留空使用名称。可添加多个别名，发送时可带 #。'
+                            },
+                            {
+                                field: 'url',
+                                label: '接口地址',
+                                component: 'InputPassword',
+                                componentProps: { placeholder: 'https://example.com/api/news' },
+                                bottomHelpMessage: '填写机器人可访问的 HTTP(S) 地址，支持直接返回图片、重定向或 JSON。'
+                            },
+                            {
+                                field: 'imagePath',
+                                label: 'JSON 图片字段',
+                                component: 'Input',
+                                componentProps: { placeholder: '直接返回图片或跳转到图片时留空' },
+                                bottomHelpMessage: '填写图片地址所在字段，如 url、data.image、data.0.url 或 data[0].url。'
+                            },
+                            { field: 'autoPush', label: '自动推送', component: 'Switch' },
+                            {
+                                field: 'cron',
+                                label: '推送时间',
+                                component: 'EasyCron',
+                                bottomHelpMessage: '按机器人所在时区执行，例如 0 30 8 * * * 表示每天 08:30。'
+                            },
+                            {
+                                field: 'groups',
+                                label: '推送群',
+                                component: 'GSelectGroup',
+                                componentProps: { modalTitle: '选择推送群', placeholder: '按群名或群号搜索，可多选' },
+                                bottomHelpMessage: '点击选择，在群列表中核对头像、群名和群号。仅自动推送使用。'
+                            }
+                        ]
+                    }
                 }
             ],
 
@@ -758,12 +813,25 @@ export function supportGuoba() {
                     qqConfig: Config.getDefOrConfig('qqConfig'),
                     Coze: Config.getDefOrConfig('Coze'),
                     speakThumb: Config.getDefOrConfig('speakThumb'),
-                    Favorability: Config.getDefOrConfig('Favorability')
+                    Favorability: Config.getDefOrConfig('Favorability'),
+                    Daily: Config.getDefOrConfig('Daily')
                 }
             },
 
             // 设置配置数据
             setConfigData(data, { Result }) {
+                const items = data['Daily.items']
+                if (items !== undefined && !lodash.isEqual(items, Config.getDefOrConfig('Daily').items)) {
+                    try {
+                        for (const item of dailyItems(items)) {
+                            if (item.cron) createDailyJob(item).cancel()
+                        }
+                    } catch (error) {
+                        return Result.error(error.message)
+                    }
+                    Config.modify('Daily', 'items', items)
+                    Config.change_Daily?.()
+                }
                 for (let [keyPath, value] of Object.entries(data)) {
                     // keyPath 格式: ImgTag.api_url 或 qqConfig.ai.type 或 Banana.api_url
                     const parts = keyPath.split('.')

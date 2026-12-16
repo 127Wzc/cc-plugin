@@ -1,0 +1,21 @@
+# 在锅巴「每日推送」中编辑。启用前请填写接口地址，确认同名指令和推送没有在其他插件中启用。
+# 直图、重定向留空 imagePath，JSON 填图片字段，如 data.image 或 data.0.url。
+# 已启用的图片源每天上海时间 08:00 刷新磁盘缓存，手动查询和定时推送共用。
+# 主人可发送 #清理每日缓存 或 #清理每日缓存 今日新闻。
+items:
+  - name: 今日新闻
+    enabled: false
+    commands: [今日新闻, 60s日报, 每日早报]
+    url: ""
+    imagePath: ""
+    autoPush: false
+    cron: "0 30 8 * * *"
+    groups: []
+  - name: 摸鱼日历
+    enabled: false
+    commands: [摸鱼日历, 摸鱼]
+    url: ""
+    imagePath: ""
+    autoPush: false
+    cron: "0 0 9 * * *"
+    groups: []
