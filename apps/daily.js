@@ -30,7 +30,7 @@ export class Daily extends plugin {
     }
     const reload = () => {
       try {
-        const { items } = Config.getDefOrConfig('Daily')
+        const { items } = Config.daily
         const snapshot = JSON.stringify(items)
         if (snapshot === lastConfig) return // 锅巴写入后文件监听还会触发一次
         // 未变更的项目沿用原对象，避免其他项目热更新时中断正在进行的群发。

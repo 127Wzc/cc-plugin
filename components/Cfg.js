@@ -45,6 +45,26 @@ class Config {
     return cfg.master
   }
 
+  get daily() {
+    const { items } = this.getDefOrConfig("Daily");
+    if (!Array.isArray(items)) return { items };
+    const defaults = this.getdefSet("Daily").items;
+    // 已有配置只补同名默认项缺失的映射，显式清空的 [] 保持直连。
+    return { items: items.map(item => {
+      if (!item || item.routes !== undefined) return item;
+      const routes = defaults.find(row => row.name === item.name)?.routes;
+      return routes?.length ? { ...item, routes } : item;
+    }) };
+  }
+
+  get bangumi() {
+    const { coverProxyUrl, ...config } = this.getDefOrConfig("Bangumi");
+    if (coverProxyUrl && this.getConfig("Bangumi").routes === undefined) {
+      config.routes = ["https://lain.bgm.tv", "http://lain.bgm.tv"].map(from => ({ from, to: coverProxyUrl }));
+    }
+    return config;
+  }
+
   get qqConfig() {
     return this.getDefOrConfig("qqConfig");
   }

@@ -6,6 +6,8 @@ cron: "0 30 18 * * *"
 groups: []
 # 接口可填反代根地址或完整的 /calendar 地址
 sourceUrl: https://api.bgm.tv
-# 可选。HTTP(S) 正向代理、lain.bgm.tv 封面反代
+# 可选的 HTTP(S) 正向代理
 proxyUrl: ""
-coverProxyUrl: ""
+# 番剧接口和封面共用反代映射。旧 coverProxyUrl 会自动作为封面映射读取。
+# 示例：[{ from: "https://lain.bgm.tv", to: "https://example.com/lain" }]
+routes: []

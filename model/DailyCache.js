@@ -11,7 +11,9 @@ const pending = new Map()
 const today = () => new Date(Date.now()).toISOString().slice(0, 10)
 
 export function sourceKey(item) {
-  return createHash('sha256').update(JSON.stringify([item.url, item.imagePath])).digest('hex')
+  const source = [item.url, item.imagePath]
+  if (item.routes && Object.keys(item.routes).length) source.push(item.routes)
+  return createHash('sha256').update(JSON.stringify(source)).digest('hex')
 }
 
 // 仅清理本模块生成的文件，并让正在下载的旧请求失去写回资格。

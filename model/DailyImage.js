@@ -38,12 +38,22 @@ export function dailyItems(items) {
 }
 
 export function pushSettings(item, name) {
+  if (item.routes != null && !Array.isArray(item.routes)) throw new Error(`${name}：反代映射应为列表`)
+  const routes = {}
+  for (const rule of item.routes ?? []) {
+    const from = parseUrl(rule?.from)
+    const to = parseUrl(rule?.to)
+    if (from.href !== from.origin + '/') throw new Error(`${name}：原站只填写协议、域名和可选端口`)
+    if (to.search || to.hash) throw new Error(`${name}：反代前缀不能包含参数或片段`)
+    if (routes[from.origin]) throw new Error(`${name}：反代原站重复「${from.origin}」`)
+    routes[from.origin] = to.origin + to.pathname.replace(/\/+$/, '')
+  }
   const groups = [...new Set((item.groups ?? []).map(id => String(id).trim()).filter(Boolean))]
   const cron = item.autoPush === true ? String(item.cron ?? '').trim().split(/\s+/) : []
   if (cron.length === 7 && cron[6] === '*') cron.pop() // 锅巴的可选年份
   if (cron.length && !groups.length) throw new Error(`${name}：请先选择推送群`)
   if (cron.length && ![5, 6].includes(cron.length)) throw new Error(`${name}：定时表达式无效`)
-  return { groups, cron: cron.join(' ') }
+  return { groups, cron: cron.join(' '), routes }
 }
 
 export async function sendToGroups(item, image, isActive) {
@@ -75,14 +85,17 @@ export function createDailyJob(item, push) {
   return job
 }
 
-async function request(url, signal, options) {
+async function request(target, signal, options, routes) {
+  // 仅在发送时替换一次。相对跳转和 JSON 相对地址仍以原站为基准。
+  const prefix = routes?.[target.origin]
+  const url = prefix ? new URL(prefix + target.pathname + target.search) : target
   const client = url.protocol === 'https:' ? https : http
   const res = await new Promise((resolve, reject) => {
     client.get(url, { ...options, signal }, resolve).on('error', reject)
   })
   try {
     if ([301, 302, 303, 307, 308].includes(res.statusCode)) {
-      return { redirect: parseUrl(res.headers.location, url) }
+      return { redirect: parseUrl(res.headers.location, target) }
     }
     if (res.statusCode !== 200) {
       throw Object.assign(new Error(`HTTP ${res.statusCode}`), { status: res.statusCode })
@@ -113,7 +126,7 @@ export async function isDailyImage(body) {
 // 每张推送图的所有网络请求合计最多 60 秒，每次请求最多 30 秒。
 export const pushDeadline = () => AbortSignal.timeout(60000)
 
-export async function fetchBuffer(url, { imagePath, deadline = pushDeadline(), ...options } = {}) {
+export async function fetchBuffer(url, { imagePath, routes, deadline = pushDeadline(), ...options } = {}) {
   let target = parseUrl(url)
   let redirects = 0
   let retries = 0
@@ -123,7 +136,7 @@ export async function fetchBuffer(url, { imagePath, deadline = pushDeadline(), .
     const signal = AbortSignal.any([deadline, AbortSignal.timeout(30000)])
     let response
     try {
-      response = await request(target, signal, options)
+      response = await request(target, signal, options, routes)
     } catch (error) {
       const transient = transientErrors.has(error.code) || [408, 500, 502, 503, 504, 522].includes(error.status)
       if (!transient || deadline.aborted || retries >= 2) throw error
@@ -153,8 +166,8 @@ export async function fetchBuffer(url, { imagePath, deadline = pushDeadline(), .
   }
 }
 
-export async function getDailyImage({ url, imagePath }) {
-  const body = await fetchBuffer(url, { imagePath })
+export async function getDailyImage({ url, imagePath, routes }) {
+  const body = await fetchBuffer(url, { imagePath, routes })
   if (!(await isDailyImage(body))) {
     throw new Error('未获取到有效图片，请检查接口或 JSON 图片字段')
   }

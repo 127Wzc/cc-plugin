@@ -36,6 +36,22 @@ function mergeBananaApiKeys(nextList) {
     Config.modify('Banana', 'api_keys', keys)
 }
 
+function routeField(field) {
+    return {
+        field, label: '反代地址映射', component: 'GSubForm',
+        bottomHelpMessage: '按协议、域名和端口精确匹配，保留原路径和参数。可添加多条，清空后直连。',
+        componentProps: {
+            multiple: true,
+            listModalProps: { title: '反代地址映射' },
+            modalProps: { title: '编辑反代地址' },
+            schemas: [
+                { field: 'from', label: '原站', component: 'Input', required: true, componentProps: { placeholder: 'https://example.com' } },
+                { field: 'to', label: '反代前缀', component: 'Input', required: true, componentProps: { placeholder: 'https://gateway.example.com/path' } }
+            ]
+        }
+    }
+}
+
 // 支持锅巴
 export function supportGuoba() {
     return {
@@ -784,6 +800,7 @@ export function supportGuoba() {
                                 componentProps: { placeholder: '直接返回图片或跳转到图片时留空' },
                                 bottomHelpMessage: '填写图片地址所在字段，如 url、data.image、data.0.url 或 data[0].url。'
                             },
+                            routeField('routes'),
                             { field: 'autoPush', label: '自动推送', component: 'Switch' },
                             {
                                 field: 'cron',
@@ -823,10 +840,7 @@ export function supportGuoba() {
                     field: 'Bangumi.proxyUrl', label: '请求代理', component: 'InputPassword',
                     bottomHelpMessage: '可选，填写 HTTP(S) 正向代理地址。'
                 },
-                {
-                    field: 'Bangumi.coverProxyUrl', label: '封面反代', component: 'Input',
-                    bottomHelpMessage: '可选，仅替换 lain.bgm.tv 封面地址的前缀。'
-                }
+                routeField('Bangumi.routes')
             ],
 
             // 获取配置数据
@@ -841,14 +855,14 @@ export function supportGuoba() {
                     Coze: Config.getDefOrConfig('Coze'),
                     speakThumb: Config.getDefOrConfig('speakThumb'),
                     Favorability: Config.getDefOrConfig('Favorability'),
-                    Daily: Config.getDefOrConfig('Daily'),
-                    Bangumi: Config.getDefOrConfig('Bangumi')
+                    Daily: Config.daily,
+                    Bangumi: Config.bangumi
                 }
             },
 
             // 设置配置数据
             setConfigData(data, { Result }) {
-                const bangumi = Config.getDefOrConfig('Bangumi')
+                const bangumi = Object.keys(data).some(key => key.startsWith('Bangumi.')) ? Config.bangumi : {}
                 const changes = {}
                 for (const key of Object.keys(bangumi)) {
                     const value = data['Bangumi.' + key]
@@ -863,7 +877,7 @@ export function supportGuoba() {
                     }
                 }
                 const items = data['Daily.items']
-                if (items !== undefined && !lodash.isEqual(items, Config.getDefOrConfig('Daily').items)) {
+                if (items !== undefined && !lodash.isEqual(items, Config.daily.items)) {
                     try {
                         for (const item of dailyItems(items)) {
                             if (item.cron) createDailyJob(item).cancel()

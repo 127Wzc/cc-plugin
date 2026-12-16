@@ -20,7 +20,7 @@ export class Bangumi extends plugin {
     let job
     const reload = () => {
       try {
-        const next = bangumiSettings(Config.getDefOrConfig('Bangumi'))
+        const next = bangumiSettings(Config.bangumi)
         if (isDeepStrictEqual(current, next)) return
         const nextJob = next?.cron ? createDailyJob(next, push) : undefined
         job?.cancel()
