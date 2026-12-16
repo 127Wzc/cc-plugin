@@ -1,5 +1,6 @@
 import Config from './components/Cfg.js'
 import lodash from 'lodash'
+import { bangumiSettings } from './model/Bangumi.js'
 import { createDailyJob, dailyItems } from './model/DailyImage.js'
 
 const MASKED_KEY_PLACEHOLDER = '******'
@@ -799,6 +800,32 @@ export function supportGuoba() {
                             }
                         ]
                     }
+                },
+                { label: '番剧日历', component: 'SOFT_GROUP_BEGIN' },
+                {
+                    field: 'Bangumi.enabled', label: '启用番剧日历', component: 'Switch',
+                    bottomHelpMessage: '支持 #番剧、#今日番剧、#昨日番剧、#周三番剧、#星期日番剧、#本周番剧。关闭后同时停用查询和推送。'
+                },
+                { field: 'Bangumi.autoPush', label: '自动推送今日番剧', component: 'Switch' },
+                {
+                    field: 'Bangumi.cron', label: '推送时间', component: 'EasyCron',
+                    bottomHelpMessage: '按上海时间执行，默认每天 18:30。'
+                },
+                {
+                    field: 'Bangumi.groups', label: '推送群', component: 'GSelectGroup',
+                    componentProps: { modalTitle: '选择番剧推送群', placeholder: '按群名或群号搜索，可多选' }
+                },
+                {
+                    field: 'Bangumi.sourceUrl', label: 'Bangumi 接口', component: 'Input',
+                    bottomHelpMessage: '默认 https://api.bgm.tv，可填反代根地址或完整的 /calendar 地址。'
+                },
+                {
+                    field: 'Bangumi.proxyUrl', label: '请求代理', component: 'InputPassword',
+                    bottomHelpMessage: '可选，填写 HTTP(S) 正向代理地址。'
+                },
+                {
+                    field: 'Bangumi.coverProxyUrl', label: '封面反代', component: 'Input',
+                    bottomHelpMessage: '可选，仅替换 lain.bgm.tv 封面地址的前缀。'
                 }
             ],
 
@@ -814,12 +841,27 @@ export function supportGuoba() {
                     Coze: Config.getDefOrConfig('Coze'),
                     speakThumb: Config.getDefOrConfig('speakThumb'),
                     Favorability: Config.getDefOrConfig('Favorability'),
-                    Daily: Config.getDefOrConfig('Daily')
+                    Daily: Config.getDefOrConfig('Daily'),
+                    Bangumi: Config.getDefOrConfig('Bangumi')
                 }
             },
 
             // 设置配置数据
             setConfigData(data, { Result }) {
+                const bangumi = Config.getDefOrConfig('Bangumi')
+                const changes = {}
+                for (const key of Object.keys(bangumi)) {
+                    const value = data['Bangumi.' + key]
+                    if (value !== undefined && !lodash.isEqual(value, bangumi[key])) changes[key] = value
+                }
+                if (Object.keys(changes).length) {
+                    try {
+                        const item = bangumiSettings({ ...bangumi, ...changes })
+                        if (item?.cron) createDailyJob(item).cancel()
+                    } catch (error) {
+                        return Result.error(error.message)
+                    }
+                }
                 const items = data['Daily.items']
                 if (items !== undefined && !lodash.isEqual(items, Config.getDefOrConfig('Daily').items)) {
                     try {
@@ -831,6 +873,10 @@ export function supportGuoba() {
                     }
                     Config.modify('Daily', 'items', items)
                     Config.change_Daily?.()
+                }
+                if (Object.keys(changes).length) {
+                    for (const [key, value] of Object.entries(changes)) Config.modify('Bangumi', key, value)
+                    Config.change_Bangumi?.()
                 }
                 for (let [keyPath, value] of Object.entries(data)) {
                     // keyPath 格式: ImgTag.api_url 或 qqConfig.ai.type 或 Banana.api_url

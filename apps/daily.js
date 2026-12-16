@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { scheduleJob } from 'node-schedule'
 import Config from '../components/Cfg.js'
-import { createDailyJob, dailyItems } from '../model/DailyImage.js'
+import { createDailyJob, dailyItems, sendToGroups } from '../model/DailyImage.js'
 import { clearCache, loadImage, pruneCache, sourceKey } from '../model/DailyCache.js'
 
 // 加载器会分别创建初始化、匹配、执行实例，原地更新规则让锅巴修改立即生效。
@@ -10,20 +10,7 @@ const commands = new Map()
 
 async function push(item) {
   const image = await loadImage(item)
-  if (!image) return
-  let sent = 0
-  for (const group of item.groups) {
-    // 下载或发送期间可能已在锅巴停用或修改了这项推送。
-    if (commands.get(item.commands[0]) !== item) return
-    try {
-      const result = await Bot.pickGroup(group).sendMsg(segment.image(image))
-      if (result === false) throw new Error('发送失败')
-      sent++
-    } catch {
-      logger.error(`[每日推送] ${item.name} 向群 ${group} 发送失败`)
-    }
-  }
-  logger.info(`[每日推送] ${item.name} 成功发送 ${sent}/${item.groups.length} 个群`)
+  await sendToGroups(item, image, () => commands.get(item.commands[0]) === item)
 }
 
 export class Daily extends plugin {

@@ -1,0 +1,11 @@
+# #番剧 / #今日番剧 / #昨日番剧 / #周三番剧 / #星期日番剧 / #本周番剧
+enabled: true
+# 自动推送今日番剧，按上海时间执行
+autoPush: false
+cron: "0 30 18 * * *"
+groups: []
+# 接口可填反代根地址或完整的 /calendar 地址
+sourceUrl: https://api.bgm.tv
+# 可选。HTTP(S) 正向代理、lain.bgm.tv 封面反代
+proxyUrl: ""
+coverProxyUrl: ""
